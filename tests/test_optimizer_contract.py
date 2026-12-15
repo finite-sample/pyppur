@@ -54,9 +54,16 @@ def test_unsupported_weights(data):
         ("n_init", -1),
         ("n_init", 0.5),
         ("tol", np.nan),
+        ("tol", "bad"),
+        ("optimizer", None),
     ],
 )
-def test_invalid_controls(data, key, value):
+def test_invalid_controls(data, key, value, monkeypatch):
+    def unexpected_distance(*_args, **_kwargs):
+        pytest.fail("Computed distances before validating solver controls")
+
+    monkeypatch.setattr("pyppur.projection_pursuit.pdist", unexpected_distance)
+
     with pytest.raises(ValueError, match=key):
         ProjectionPursuit(**{key: value}).fit(data)
 

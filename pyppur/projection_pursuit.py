@@ -169,6 +169,29 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
                 stacklevel=2,
             )
             n_components = n_features
+        # Initialize objective function
+        if self.objective == Objective.RECONSTRUCTION:
+            self._objective_func = ReconstructionObjective(
+                alpha=self.alpha, tied_weights=self.tied_weights, l2_reg=self.l2_reg
+            )
+        else:  # DISTANCE_DISTORTION
+            self._objective_func = DistanceObjective(
+                alpha=self.alpha,
+                weight_by_distance=self.weight_by_distance,
+                use_nonlinearity=self.use_nonlinearity_in_distance,
+                distance_metric=self.distance_metric,
+            )
+
+        optimizer = ScipyOptimizer(
+            objective_func=self._objective_func,
+            n_components=n_components,
+            method=self.optimizer,
+            max_iter=self.max_iter,
+            tol=self.tol,
+            random_state=self.random_state,
+            verbose=self.verbose,
+        )
+
         self._n_components_fitted = n_components
 
         # A fit must not depend on, or perturb, previous fits.
@@ -186,16 +209,8 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
             X_scaled = X
             self._scaler = None
 
-        # Initialize variables for distance distortion
-        dist_X: np.ndarray | None = None
-        weight_matrix: np.ndarray | None = None
-
-        # Initialize objective function
-        if self.objective == Objective.RECONSTRUCTION:
-            self._objective_func = ReconstructionObjective(
-                alpha=self.alpha, tied_weights=self.tied_weights, l2_reg=self.l2_reg
-            )
-        else:  # DISTANCE_DISTORTION
+        objective_kwargs = {}
+        if self.objective != Objective.RECONSTRUCTION:
             # Compute pairwise distances for distance distortion
             dist_X = pdist(X_scaled, metric="euclidean")
             if self.distance_metric == "mse":
@@ -211,27 +226,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
             else:
                 weight_matrix = None
 
-            self._objective_func = DistanceObjective(
-                alpha=self.alpha,
-                weight_by_distance=self.weight_by_distance,
-                use_nonlinearity=self.use_nonlinearity_in_distance,
-                distance_metric=self.distance_metric,
-            )
-
-        objective_kwargs = (
-            {}
-            if self.objective == Objective.RECONSTRUCTION
-            else {"dist_X": dist_X, "weight_matrix": weight_matrix}
-        )
-        optimizer = ScipyOptimizer(
-            objective_func=self._objective_func,
-            n_components=n_components,
-            method=self.optimizer,
-            max_iter=self.max_iter,
-            tol=self.tol,
-            random_state=self.random_state,
-            verbose=self.verbose,
-        )
+            objective_kwargs = {"dist_X": dist_X, "weight_matrix": weight_matrix}
 
         best_loss = np.inf
         best_a = None

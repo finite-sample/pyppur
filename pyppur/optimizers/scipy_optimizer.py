@@ -82,6 +82,8 @@ class ScipyOptimizer(BaseOptimizer):
             random_state=random_state,
             verbose=verbose,
         )
+        if not isinstance(method, str) or not method.strip():
+            raise ValueError("optimizer method must be a nonempty string")
         self.method = method
         if method.upper() in {"TNC", "COBYLA"}:
             raise ValueError(

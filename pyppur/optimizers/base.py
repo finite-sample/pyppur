@@ -46,7 +46,12 @@ class BaseOptimizer(ABC):
             **kwargs: Additional keyword arguments.
         """
         check_count("max_iter", max_iter)
-        if not np.isfinite(tol) or tol < 0:
+        if (
+            isinstance(tol, bool)
+            or not isinstance(tol, (float, int, np.floating, np.integer))
+            or not np.isfinite(tol)
+            or tol < 0
+        ):
             raise ValueError("tol must be finite and nonnegative")
         self.objective_func = objective_func
         self.n_components = n_components
