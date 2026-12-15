@@ -59,7 +59,8 @@ class ScipyOptimizer(BaseOptimizer):
         tol: float = 1e-6,
         random_state: int | None = None,
         verbose: bool = False,
-        **kwargs: Any,
+        *,
+        options: dict[str, Any] | None = None,
     ) -> None:
         """Initialize the SciPy optimizer.
 
@@ -71,7 +72,7 @@ class ScipyOptimizer(BaseOptimizer):
             tol: Tolerance for convergence.
             random_state: Random seed for reproducibility.
             verbose: Whether to log progress information.
-            **kwargs: Additional keyword arguments for the optimizer.
+            options: Additional SciPy solver options. Set limits via max_iter.
         """
         super().__init__(
             objective_func=objective_func,
@@ -80,9 +81,17 @@ class ScipyOptimizer(BaseOptimizer):
             tol=tol,
             random_state=random_state,
             verbose=verbose,
-            **kwargs,
         )
+        if not isinstance(method, str) or not method.strip():
+            raise ValueError("optimizer method must be a nonempty string")
         self.method = method
+        if method.upper() in {"TNC", "COBYLA"}:
+            raise ValueError(
+                f"{method} cannot enforce max_iter. Choose an iteration-based solver."
+            )
+        self.options = dict(options or {})
+        if self.options.pop("maxiter", max_iter) != max_iter:
+            raise ValueError("options['maxiter'] conflicts with max_iter")
 
     def optimize(
         self, X: np.ndarray, initial_guess: np.ndarray | None = None, **kwargs: Any
@@ -150,24 +159,12 @@ class ScipyOptimizer(BaseOptimizer):
                     f"{'untied' if is_untied else 'tied'} weights"
                 )
 
-        # Set up optimization options based on method
-        if self.method == "L-BFGS-B":
-            options = {
-                "maxfun": self.max_iter * 100,  # Max function evaluations
-                "gtol": self.tol,  # Gradient tolerance
-                "ftol": 2.2e-9,  # Function tolerance
-            }
-        elif self.method == "SLSQP":
-            options = {
-                "maxiter": self.max_iter,  # Max iterations
-                "ftol": self.tol,  # Function tolerance
-            }
-        else:
-            # Default options for other methods
-            options = {"maxiter": self.max_iter}
-
-        # Additional options from kwargs
-        options.update(self.kwargs.get("options", {}))
+        options = {**self.options, "maxiter": self.max_iter}
+        if self.method.upper() == "L-BFGS-B":
+            # Keep the historical evaluation ceiling separate from the iteration limit.
+            options.setdefault("maxfun", self.max_iter * 100)
+            options.setdefault("gtol", self.tol)
+            options.setdefault("ftol", 2.2e-9)
 
         # Run optimization
         k = self.n_components
@@ -183,6 +180,7 @@ class ScipyOptimizer(BaseOptimizer):
             initial_guess_flat,
             method=self.method,
             options=options,
+            tol=self.tol,
         )
 
         # Prepare additional information

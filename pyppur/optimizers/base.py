@@ -7,6 +7,16 @@ from typing import Any
 import numpy as np
 
 
+def check_count(name: str, value: int, minimum: int = 1) -> None:
+    """Reject fractional counts and booleans before starting optimization."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, np.integer))
+        or value < minimum
+    ):
+        raise ValueError(f"{name} must be an integer >= {minimum}")
+
+
 class BaseOptimizer(ABC):
     """Abstract base class for projection pursuit optimizers.
 
@@ -35,6 +45,14 @@ class BaseOptimizer(ABC):
             verbose: Whether to log progress information.
             **kwargs: Additional keyword arguments.
         """
+        check_count("max_iter", max_iter)
+        if (
+            isinstance(tol, bool)
+            or not isinstance(tol, (float, int, np.floating, np.integer))
+            or not np.isfinite(tol)
+            or tol < 0
+        ):
+            raise ValueError("tol must be finite and nonnegative")
         self.objective_func = objective_func
         self.n_components = n_components
         self.max_iter = max_iter

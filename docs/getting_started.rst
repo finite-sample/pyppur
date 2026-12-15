@@ -104,8 +104,30 @@ Key parameters you can adjust:
 * ``tied_weights``: Whether to use tied encoder/decoder weights (reconstruction only)
 * ``use_nonlinearity_in_distance``: Whether to apply nonlinearity in distance objective
 * ``l2_reg``: L2 regularization for decoder weights (untied weights only)
-* ``n_init``: Number of random initializations
-* ``max_iter``: Maximum optimization iterations
+* ``n_init``: Number of random starts after one PCA start
+* ``max_iter``: Maximum iterations per start
+
+Checking a fit
+~~~~~~~~~~~~~~
+
+With ``n_init=3``, the optimizer runs four times. The fit retains the lowest
+finite loss, even if that run reached a limit before converging. Check the
+termination message before interpreting a short run.
+
+.. code-block:: python
+
+    model = ProjectionPursuit(n_init=3, random_state=42).fit(X)
+    report = model.optimizer_info_
+    for i, run in enumerate(report["starts"]):
+        print(i, run["loss"], run["nit"], run["nfev"], run["message"])
+    print("Selected start", report["selected_start"])
+
+Start 0 uses PCA. ``n_iter_`` counts iterations of the selected start.
+Each iteration can evaluate the objective multiple times. L-BFGS-B also
+has a separate evaluation budget of ``100 * max_iter`` by default.
+TNC and COBYLA are unsupported because they limit function evaluations.
+
+Neither ``fit`` nor ``fit_transform`` accepts sample weights.
 
 Comparison with Other Methods
 -----------------------------

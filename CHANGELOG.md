@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matrices and triangle indexing during repeated objective evaluations.
 
 ### Fixed
+- Apply `max_iter` to each SciPy start and cap grid refinement per component.
+  Inspect each run in `optimizer_info_["starts"]` and the winning index in
+  `optimizer_info_["selected_start"]`. Reject conflicting iteration limits,
+  TNC and COBYLA. Pass `tol` through to other SciPy solvers.
+- Reject unsupported fit arguments such as `sample_weight` in `fit_transform`
+  and pipelines. Earlier versions silently fitted an unweighted model.
 - `transform()` no longer applies the ridge function when the model was fitted with
   `use_nonlinearity_in_distance=False`. The objective is evaluated on the linear
   projection in that case, so the previous behavior returned an embedding the model
