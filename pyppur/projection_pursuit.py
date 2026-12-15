@@ -15,6 +15,7 @@ from pyppur.objectives import Objective
 from pyppur.objectives.distance import DistanceMetric, DistanceObjective
 from pyppur.objectives.reconstruction import ReconstructionObjective
 from pyppur.optimizers import ScipyOptimizer
+from pyppur.optimizers.base import check_count
 from pyppur.utils.metrics import (
     compute_distance_distortion,
     compute_silhouette,
@@ -83,11 +84,11 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
             objective: Optimization objective enum value.
             alpha: Steepness parameter for the ridge function g(z) = tanh(alpha * z).
                 Lower values (0.01-0.1) work better for distance preservation.
-            max_iter: Maximum number of iterations for optimization.
+            max_iter: Maximum optimizer iterations per start.
             tol: Tolerance for optimization convergence.
             random_state: Random seed for reproducibility.
             optimizer: Optimization method ('L-BFGS-B' recommended).
-            n_init: Number of random initializations to try.
+            n_init: Number of random starts in addition to PCA.
             verbose: Whether to log progress information.
             center: Whether to center the data.
             scale: Whether to scale the data.
@@ -151,6 +152,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         """
         start_time = time.time()
 
+        check_count("n_init", self.n_init, minimum=0)
         # Records n_features_in_, rejects NaN/inf and sparse input, and raises
         # the messages scikit-learn's estimator checks look for.
         X = _validate_data(self, X, reset=True, dtype=np.float64, ensure_min_samples=2)
@@ -215,28 +217,12 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
                 use_nonlinearity=self.use_nonlinearity_in_distance,
                 distance_metric=self.distance_metric,
             )
-            # objective_kwargs = {"dist_X": dist_X, "weight_matrix": weight_matrix}
-            # used in optimization calls below
 
-        # Try multiple initializations and keep the best result
-        best_loss = np.inf
-        best_a = None
-
-        # Try PCA initialization
-        if self.verbose:
-            logger.info("Trying PCA initialization...")
-
-        pca = PCA(n_components=n_components)
-        _ = pca.fit_transform(X_scaled)
-        a0_pca = np.asarray(pca.components_)  # Use PCA directions as starting point
-
-        # For untied weights, initialize decoder as well
-        if self.objective == Objective.RECONSTRUCTION and not self.tied_weights:
-            # Initialize decoder with small random values
-            b0_pca = rng.randn(n_components, n_features) * 0.1
-            a0_pca = np.concatenate([a0_pca.flatten(), b0_pca.flatten()])
-
-        # Create optimizer
+        objective_kwargs = (
+            {}
+            if self.objective == Objective.RECONSTRUCTION
+            else {"dist_X": dist_X, "weight_matrix": weight_matrix}
+        )
         optimizer = ScipyOptimizer(
             objective_func=self._objective_func,
             n_components=n_components,
@@ -247,53 +233,46 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
             verbose=self.verbose,
         )
 
-        # Run optimization with PCA initialization
-        if self.objective == Objective.RECONSTRUCTION:
-            a_matrix_pca, loss_pca, info_pca = optimizer.optimize(X_scaled, a0_pca)
-        else:  # DISTANCE_DISTORTION
-            a_matrix_pca, loss_pca, info_pca = optimizer.optimize(
-                X_scaled, a0_pca, dist_X=dist_X, weight_matrix=weight_matrix
-            )
-
-        if loss_pca < best_loss:
-            best_loss = loss_pca
-            best_a = a_matrix_pca
-            self._optimizer_info = info_pca
-            self._loss_curve.append(loss_pca)
-
-        # Try random initializations
-        for i in range(self.n_init):
+        best_loss = np.inf
+        best_a = None
+        starts = []
+        for start in range(self.n_init + 1):
             if self.verbose:
-                logger.info("Random initialization %d/%d...", i + 1, self.n_init)
-            init_rng = np.random.RandomState(
-                self.random_state + i if self.random_state is not None else None
-            )
-            a0_random = init_rng.randn(n_components, n_features)
+                logger.info("Optimization start %d/%d", start + 1, self.n_init + 1)
+            if start == 0:
+                initial = np.asarray(
+                    PCA(n_components=n_components, random_state=self.random_state)
+                    .fit(X_scaled)
+                    .components_
+                )
+                init_rng = rng
+            else:
+                seed = (
+                    self.random_state + (start - 1)
+                    if self.random_state is not None
+                    else None
+                )
+                init_rng = np.random.RandomState(seed)
+                initial = init_rng.randn(n_components, n_features)
+                initial = initial / np.linalg.norm(initial, axis=1, keepdims=True)
 
-            # Normalize each direction
-            norms = np.linalg.norm(a0_random, axis=1, keepdims=True)
-            a0_random = a0_random / norms
-
-            # For untied weights, initialize decoder as well
             if self.objective == Objective.RECONSTRUCTION and not self.tied_weights:
-                b0_random = init_rng.randn(n_components, n_features) * 0.1
-                a0_random = np.concatenate([a0_random.flatten(), b0_random.flatten()])
+                decoder = init_rng.randn(n_components, n_features) * 0.1
+                initial = np.concatenate([initial.flatten(), decoder.flatten()])
 
-            # Run optimization with random initialization
-            if self.objective == Objective.RECONSTRUCTION:
-                a_matrix_random, loss_random, info_random = optimizer.optimize(
-                    X_scaled, a0_random
-                )
-            else:  # DISTANCE_DISTORTION
-                a_matrix_random, loss_random, info_random = optimizer.optimize(
-                    X_scaled, a0_random, dist_X=dist_X, weight_matrix=weight_matrix
-                )
+            candidate, loss, info = optimizer.optimize(
+                X_scaled, initial, **objective_kwargs
+            )
+            starts.append({**info, "loss": float(loss)})
+            if np.isfinite(loss) and loss < best_loss:
+                best_loss = loss
+                best_a = candidate
+                self._optimizer_info = {**info, "selected_start": start}
+                self._loss_curve.append(loss)
 
-            if loss_random < best_loss:
-                best_loss = loss_random
-                best_a = a_matrix_random
-                self._optimizer_info = info_random
-                self._loss_curve.append(loss_random)
+        if best_a is None:
+            raise ValueError("No optimization start produced a finite loss")
+        self._optimizer_info["starts"] = starts
 
         if self.verbose:
             logger.info("Best optimization loss: %s", best_loss)
@@ -302,28 +281,23 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         self._best_loss = best_loss
 
         # Handle storage for tied vs untied weights
-        if best_a is not None:
-            if self.objective == Objective.RECONSTRUCTION and not self.tied_weights:
-                # For untied weights, best_a contains both encoder and decoder
-                n_encoder_params = n_components * n_features
-                self._x_loadings = best_a[:n_encoder_params].reshape(
-                    n_components, n_features
-                )
-                self._decoder_weights = best_a[n_encoder_params:].reshape(
+        if self.objective == Objective.RECONSTRUCTION and not self.tied_weights:
+            # For untied weights, best_a contains both encoder and decoder
+            n_encoder_params = n_components * n_features
+            self._x_loadings = best_a[:n_encoder_params].reshape(
+                n_components, n_features
+            )
+            self._decoder_weights = best_a[n_encoder_params:].reshape(
+                n_components, n_features
+            )
+        else:
+            # For tied weights or distance distortion, just encoder
+            if isinstance(best_a, np.ndarray) and best_a.ndim == 1:
+                self._x_loadings = best_a[: n_components * n_features].reshape(
                     n_components, n_features
                 )
             else:
-                # For tied weights or distance distortion, just encoder
-                if isinstance(best_a, np.ndarray) and best_a.ndim == 1:
-                    self._x_loadings = best_a[: n_components * n_features].reshape(
-                        n_components, n_features
-                    )
-                else:
-                    self._x_loadings = best_a
-                self._decoder_weights = None
-        else:
-            # This should not happen, but handle it gracefully
-            self._x_loadings = None
+                self._x_loadings = best_a
             self._decoder_weights = None
 
         self._fitted = True
@@ -373,26 +347,6 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
             Z_transformed = Z
 
         return Z_transformed
-
-    def fit_transform(
-        self,
-        X: np.ndarray,
-        y: Any = None,
-        # Accepted for scikit-learn API compatibility; fit() takes no options.
-        **fit_params: Any,  # noqa: ARG002
-    ) -> np.ndarray:
-        """Fit the model with X and apply dimensionality reduction on X.
-
-        Args:
-            X: Input data, shape (n_samples, n_features).
-            y: Ignored. Accepted for scikit-learn estimator API compatibility.
-            **fit_params: Ignored. Accepted for scikit-learn API compatibility.
-
-        Returns:
-            Transformed data, shape (n_samples, n_components).
-        """
-        self.fit(X, y)
-        return self.transform(X)
 
     def reconstruct(self, X: np.ndarray) -> np.ndarray:
         """Reconstruct X from the projected data.
@@ -719,6 +673,8 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         """Additional information from the optimizer.
 
         Returns:
-            Optimizer information.
+            SciPy diagnostics for the selected fit. ``selected_start`` indexes
+            ``starts``, which records loss, iterations (nit), evaluations (nfev)
+            and termination details for PCA first, then each random start.
         """
         return self._optimizer_info

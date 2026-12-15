@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from pyppur.optimizers.base import BaseOptimizer
+from pyppur.optimizers.base import BaseOptimizer, check_count
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ class GridOptimizer(BaseOptimizer):
             n_components: Number of projection components.
             n_directions: Number of random directions to generate per iteration.
             n_iterations: Number of refinement iterations.
-            max_iter: Maximum number of iterations.
+            max_iter: Upper bound on refinement rounds per component.
             tol: Tolerance for convergence.
             random_state: Random seed for reproducibility.
             verbose: Whether to print progress information.
@@ -54,7 +54,13 @@ class GridOptimizer(BaseOptimizer):
             **kwargs,
         )
         self.n_directions = n_directions
+        check_count("n_iterations", n_iterations)
+        check_count("n_directions", n_directions)
         self.n_iterations = n_iterations
+
+    @property
+    def _rounds(self) -> int:
+        return min(self.n_iterations, self.max_iter)
 
     def _generate_random_directions(
         self, n_features: int, n_directions: int
@@ -167,9 +173,9 @@ class GridOptimizer(BaseOptimizer):
                     best_direction = current_direction
 
             # Perform iterations to refine the direction
-            for iteration in range(self.n_iterations):
+            for iteration in range(self._rounds):
                 if self.verbose:
-                    logger.info("  Iteration %d/%d", iteration + 1, self.n_iterations)
+                    logger.info("  Iteration %d/%d", iteration + 1, self._rounds)
                 # Generate random directions
                 if iteration == 0 and best_direction is None:
                     # First iteration: completely random directions
@@ -250,7 +256,7 @@ class GridOptimizer(BaseOptimizer):
         info = {
             "success": True,
             "message": "Grid optimization completed",
-            "n_iterations": self.n_iterations,
+            "n_iterations": self._rounds,
             "n_directions": self.n_directions,
             "loss_per_component": loss_values,
         }
