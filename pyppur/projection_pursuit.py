@@ -343,6 +343,34 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
 
         return Z_transformed
 
+    def _scaled_input(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Check a fitted model and 2-D input, and scale it as fit() did.
+
+        Args:
+            X: Input data, shape (n_samples, n_features).
+
+        Returns:
+            The input as an array, and the input scaled as in fit().
+
+        Raises:
+            ValueError: If the model is not fitted or X is not 2-D.
+        """
+        if not self._fitted:
+            raise ValueError(
+                "This ProjectionPursuit instance is not fitted yet. "
+                "Call 'fit' before using this method."
+            )
+
+        X = np.asarray(X)
+        if X.ndim != 2:
+            raise ValueError(f"Expected 2D array, got {X.ndim}D array instead")
+
+        if self._scaler is not None:
+            X_scaled = np.asarray(self._scaler.transform(X))
+        else:
+            X_scaled = X
+        return X, X_scaled
+
     def reconstruct(self, X: np.ndarray) -> np.ndarray:
         """Reconstruct X from the projected data.
 
@@ -352,22 +380,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         Returns:
             Reconstructed data, shape (n_samples, n_features).
         """
-        if not self._fitted:
-            raise ValueError(
-                "This ProjectionPursuit instance is not fitted yet. "
-                "Call 'fit' before using this method."
-            )
-
-        # Check input
-        X = np.asarray(X)
-        if X.ndim != 2:
-            raise ValueError(f"Expected 2D array, got {X.ndim}D array instead")
-
-        # Scale data if model was fitted with scaling
-        if self._scaler is not None:
-            X_scaled = np.asarray(self._scaler.transform(X))
-        else:
-            X_scaled = X
+        X, X_scaled = self._scaled_input(X)
 
         # Reconstruct the data
         if self._x_loadings is None:
@@ -419,22 +432,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         Returns:
             Mean squared distance distortion.
         """
-        if not self._fitted:
-            raise ValueError(
-                "This ProjectionPursuit instance is not fitted yet. "
-                "Call 'fit' before using this method."
-            )
-
-        # Check input
-        X = np.asarray(X)
-        if X.ndim != 2:
-            raise ValueError(f"Expected 2D array, got {X.ndim}D array instead")
-
-        # Scale data if model was fitted with scaling
-        if self._scaler is not None:
-            X_scaled = np.asarray(self._scaler.transform(X))
-        else:
-            X_scaled = X
+        X, X_scaled = self._scaled_input(X)
 
         # Compute pairwise distances in original space
         dist_X = squareform(pdist(X_scaled, metric="euclidean"))
@@ -476,22 +474,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         Returns:
             Trustworthiness score between 0.0 and 1.0.
         """
-        if not self._fitted:
-            raise ValueError(
-                "This ProjectionPursuit instance is not fitted yet. "
-                "Call 'fit' before using this method."
-            )
-
-        # Check input
-        X = np.asarray(X)
-        if X.ndim != 2:
-            raise ValueError(f"Expected 2D array, got {X.ndim}D array instead")
-
-        # Scale data if model was fitted with scaling
-        if self._scaler is not None:
-            X_scaled = np.asarray(self._scaler.transform(X))
-        else:
-            X_scaled = X
+        X, X_scaled = self._scaled_input(X)
 
         # Project the data
         Z = self.transform(X)

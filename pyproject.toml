@@ -8,7 +8,7 @@ module-root = "."
 [project]
 name = "pyppur"
 version = "0.5.0"
-description = "Advanced Projection Pursuit implementation with tied/untied weights, nonlinear/linear distance distortion, and comprehensive documentation"
+description = "Projection pursuit dimensionality reduction in Python, minimizing reconstruction loss or distance distortion"
 readme = "README.md"
 authors = [
     {name = "Gaurav Sood"}
@@ -34,10 +34,20 @@ dependencies = [
     "scikit-learn>=1.6.0",
     "matplotlib>=3.10.7",
 ]
+keywords = [
+    "projection pursuit",
+    "dimensionality reduction",
+    "unsupervised learning",
+    "nonlinear dimensionality reduction",
+    "scikit-learn",
+]
 
 [project.urls]
 "Homepage" = "https://github.com/finite-sample/pyppur"
 "Bug Tracker" = "https://github.com/finite-sample/pyppur/issues"
+Documentation = "https://finite-sample.github.io/pyppur/"
+Changelog = "https://github.com/finite-sample/pyppur/blob/main/CHANGELOG.md"
+Repository = "https://github.com/finite-sample/pyppur"
 
 
 [dependency-groups]
