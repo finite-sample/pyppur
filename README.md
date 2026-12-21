@@ -1,4 +1,4 @@
-### 🪈 pyppur: **P**ython **P**rojection **P**ursuit **U**nsupervised **R**eduction
+# pyppur: projection pursuit for dimensionality reduction
 
 [![PyPI](https://img.shields.io/pypi/v/pyppur.svg)](https://pypi.org/project/pyppur/)
 [![Python](https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/finite-sample/pyppur/main/pyproject.toml&query=$.project.requires-python&label=Python)](https://github.com/finite-sample/pyppur)
