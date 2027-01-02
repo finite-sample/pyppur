@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.5.0 - 2027-01-02
+
+- Require Python 3.14 or later. On earlier Python versions, use 0.4.0 if compatible.
+- Minimum runtime dependencies are numpy 2.3.2, scipy 1.16.1, scikit-learn 1.10.0, matplotlib 3.10.7.
+
 ### Performance
 - Pearson and Spearman distance fits keep one distance per pair, avoiding square
   matrices and triangle indexing during repeated objective evaluations.
@@ -42,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   estimator: no `BaseEstimator` base class, no `get_params`/`set_params`, and it
   cannot be used as a `Pipeline` step.
 
-## [0.5.0] - 2026-03-23
+### Earlier changes since 0.4.0
 
 ### Added
 - **New distance_metric parameter** for distance distortion objective
