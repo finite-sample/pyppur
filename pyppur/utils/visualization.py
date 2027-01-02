@@ -1,11 +1,15 @@
 """Visualization utilities for projection pursuit results."""
 
+from typing import TYPE_CHECKING
+
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.axes import Axes
 from matplotlib.colors import Normalize
 from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d import Axes3D
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
 
 
 def _plot_2d_embedding(

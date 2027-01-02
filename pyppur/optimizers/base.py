@@ -1,10 +1,12 @@
 """Base class for optimization methods."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def check_count(name: str, value: int, minimum: int = 1) -> None:

@@ -140,7 +140,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         X: np.ndarray,
         # Ignored; the scikit-learn estimator API requires accepting `y`.
         y: Any = None,  # noqa: ARG002
-    ) -> "ProjectionPursuit":
+    ) -> ProjectionPursuit:
         """Fit the ProjectionPursuit model to the data.
 
         Args:
