@@ -17,13 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matrices and triangle indexing during repeated objective evaluations.
 
 ### Fixed
+- Reject unknown objective names at fit time.
+- Compute distance distortion from the fitted embedding for reconstruction
+  models even when the distance objective's nonlinearity is disabled.
 - Apply `max_iter` to each SciPy start and cap grid refinement per component.
   Inspect each run in `optimizer_info_["starts"]` and the winning index in
   `optimizer_info_["selected_start"]`. Reject conflicting iteration limits,
   TNC and COBYLA. Pass `tol` through to other SciPy solvers.
 - Reject unsupported fit arguments such as `sample_weight` in `fit_transform`
   and pipelines. Earlier versions silently fitted an unweighted model.
-- `transform()` no longer applies the ridge function when the model was fitted with
+- For distance fits, `transform()` no longer applies the ridge function when the model was fitted with
   `use_nonlinearity_in_distance=False`. The objective is evaluated on the linear
   projection in that case, so the previous behavior returned an embedding the model
   had never been fitted to, and `distance_distortion(X)` disagreed with
@@ -41,15 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `n_components_` fitted attribute.
 
-### Changed
-- Documentation no longer claims a "full scikit-learn compatible API".
-  `ProjectionPursuit` follows scikit-learn's method naming but is not a drop-in
-  estimator: no `BaseEstimator` base class, no `get_params`/`set_params`, and it
-  cannot be used as a `Pipeline` step.
-
-### Earlier changes since 0.4.0
-
-### Added
+- Support scikit-learn pipelines, cloning and grid searches through the
+  standard estimator interface.
 - **New distance_metric parameter** for distance distortion objective
   - `"correlation"`: Pearson correlation (scale-invariant, new default)
   - `"spearman"`: Rank correlation (order-preserving)

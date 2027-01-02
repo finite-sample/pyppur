@@ -152,6 +152,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         """
         start_time = time.time()
 
+        objective = Objective(self.objective)
         check_count("n_init", self.n_init, minimum=0)
         # Records n_features_in_, rejects NaN/inf and sparse input, and raises
         # the messages scikit-learn's estimator checks look for.
@@ -170,7 +171,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
             )
             n_components = n_features
         # Initialize objective function
-        if self.objective == Objective.RECONSTRUCTION:
+        if objective == Objective.RECONSTRUCTION:
             self._objective_func = ReconstructionObjective(
                 alpha=self.alpha, tied_weights=self.tied_weights, l2_reg=self.l2_reg
             )
@@ -434,31 +435,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
         """
         X, X_scaled = self._scaled_input(X)
 
-        # Compute pairwise distances in original space
-        dist_X = squareform(pdist(X_scaled, metric="euclidean"))
-
-        # Project and compute distances in projected space
-        # Use the same logic as in transform but respect the distance objective setting
-        if self._x_loadings is None:
-            raise RuntimeError("fit() did not set _x_loadings; this is a bug.")
-        x_loadings_normalized = self._x_loadings / np.linalg.norm(
-            self._x_loadings, axis=1, keepdims=True
-        )
-        Y = X_scaled @ x_loadings_normalized.T
-
-        if self.use_nonlinearity_in_distance:
-            if self._objective_func is None:
-                raise RuntimeError("fit() did not set _objective_func; this is a bug.")
-            Z = self._objective_func.g(Y, self.alpha)
-        else:
-            Z = Y
-
-        dist_Z = squareform(pdist(Z, metric="euclidean"))
-
-        # Compute distance distortion
-        distortion = np.mean((dist_X - dist_Z) ** 2)
-
-        return float(distortion)
+        return compute_distance_distortion(X_scaled, self.transform(X))
 
     def compute_trustworthiness(self, X: np.ndarray, n_neighbors: int = 5) -> float:
         """Compute the trustworthiness score for the dimensionality reduction.

@@ -185,10 +185,9 @@ The tanh nonlinearity provides natural outlier robustness by bounding all output
 ## Requirements
 
 - Python 3.14+
-- NumPy (>=1.20.0)
-- SciPy (>=1.7.0)  
-- scikit-learn (>=1.0.0)
-- matplotlib (>=3.3.0)
+- NumPy, SciPy, scikit-learn and matplotlib. See the
+  [package metadata](https://github.com/finite-sample/pyppur/blob/main/pyproject.toml)
+  for minimum versions.
 
 ## License
 
@@ -202,9 +201,9 @@ If you use `pyppur` in your research, please cite it as:
 @software{pyppur,
   author = {Gaurav Sood},
   title = {pyppur: Python Projection Pursuit Unsupervised Reduction},
-  url = {https://github.com/gojiplus/pyppur},
+  url = {https://github.com/finite-sample/pyppur},
   version = {0.5.0},
-  year = {2025},
+  year = {2027},
 }
 ```
 
