@@ -93,7 +93,7 @@ class ProjectionPursuit(TransformerMixin, BaseEstimator):
             center: Whether to center the data.
             scale: Whether to scale the data.
             weight_by_distance: Whether to weight distance distortion by inverse
-                of original distances.
+                of original distances. Requires distance_metric="mse".
             tied_weights: Whether to use tied weights (encoder=decoder) for
                 reconstruction.
             l2_reg: L2 regularization strength for decoder weights (when

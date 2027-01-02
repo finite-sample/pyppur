@@ -63,11 +63,12 @@ def test_projection_pursuit_scaling_options():
 
 def test_projection_pursuit_weight_by_distance():
     """Test weight_by_distance option."""
-    X = np.random.randn(20, 4)
+    X = np.random.default_rng(7).normal(size=(20, 4))
 
     # Test without weighting
     pp_no_weight = ProjectionPursuit(
         objective=Objective.DISTANCE_DISTORTION,
+        distance_metric="mse",
         weight_by_distance=False,
         random_state=42,
         max_iter=5,
@@ -77,6 +78,7 @@ def test_projection_pursuit_weight_by_distance():
     # Test with weighting
     pp_weight = ProjectionPursuit(
         objective=Objective.DISTANCE_DISTORTION,
+        distance_metric="mse",
         weight_by_distance=True,
         random_state=42,
         max_iter=5,
@@ -86,8 +88,7 @@ def test_projection_pursuit_weight_by_distance():
     # Both should work
     assert Z_no_weight.shape == Z_weight.shape == (20, 2)
 
-    # Results might be different due to weighting
-    # (but we won't enforce this as it depends on the optimization)
+    assert not np.allclose(Z_no_weight, Z_weight)
 
 
 def test_projection_pursuit_different_optimizers():
@@ -301,3 +302,19 @@ def test_transform_on_new_data():
     assert "silhouette" in metrics_test
     assert "distance_distortion" in metrics_test
     assert "reconstruction_error" in metrics_test
+
+
+@pytest.mark.parametrize("metric", ["correlation", "spearman"])
+def test_correlation_rejects_inverse_distance_weights(metric):
+    model = ProjectionPursuit(
+        distance_metric=metric, weight_by_distance=True, max_iter=2
+    )
+    with pytest.raises(ValueError, match=r"weight_by_distance.*mse"):
+        model.fit(np.random.default_rng(43).normal(size=(12, 3)))
+
+
+@pytest.mark.parametrize("metric", ["correlation", "spearman"])
+def test_correlation_rejects_equidistant_data(metric):
+    model = ProjectionPursuit(distance_metric=metric, max_iter=2)
+    with pytest.raises(ValueError, match=r"constant.*distances"):
+        model.fit(np.eye(3))

@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matrices and triangle indexing during repeated objective evaluations.
 
 ### Fixed
+- Set `distance_metric="mse"` when using `weight_by_distance=True`.
+  Correlation metrics now reject unsupported weights and inputs whose
+  pairwise distances are all equal.
 - Reject unknown objective names at fit time.
 - Compute distance distortion from the fitted embedding for reconstruction
   models even when the distance objective's nonlinearity is disabled.
