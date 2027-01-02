@@ -7,18 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.5.0 - 2027-01-02
+
+- Require Python 3.14 or later. On earlier Python versions, use 0.4.0 if compatible.
+- Minimum runtime dependencies are numpy 2.3.2, scipy 1.16.1, scikit-learn 1.10.0, matplotlib 3.10.7.
+
 ### Performance
 - Pearson and Spearman distance fits keep one distance per pair, avoiding square
   matrices and triangle indexing during repeated objective evaluations.
 
 ### Fixed
+- Set `distance_metric="mse"` when using `weight_by_distance=True`.
+  Correlation metrics now reject unsupported weights and inputs whose
+  pairwise distances are all equal.
+- Reject unknown objective names at fit time.
+- Compute distance distortion from the fitted embedding for reconstruction
+  models even when the distance objective's nonlinearity is disabled.
 - Apply `max_iter` to each SciPy start and cap grid refinement per component.
   Inspect each run in `optimizer_info_["starts"]` and the winning index in
   `optimizer_info_["selected_start"]`. Reject conflicting iteration limits,
   TNC and COBYLA. Pass `tol` through to other SciPy solvers.
 - Reject unsupported fit arguments such as `sample_weight` in `fit_transform`
   and pipelines. Earlier versions silently fitted an unweighted model.
-- `transform()` no longer applies the ridge function when the model was fitted with
+- For distance fits, `transform()` no longer applies the ridge function when the model was fitted with
   `use_nonlinearity_in_distance=False`. The objective is evaluated on the linear
   projection in that case, so the previous behavior returned an embedding the model
   had never been fitted to, and `distance_distortion(X)` disagreed with
@@ -36,15 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `n_components_` fitted attribute.
 
-### Changed
-- Documentation no longer claims a "full scikit-learn compatible API".
-  `ProjectionPursuit` follows scikit-learn's method naming but is not a drop-in
-  estimator: no `BaseEstimator` base class, no `get_params`/`set_params`, and it
-  cannot be used as a `Pipeline` step.
-
-## [0.5.0] - 2026-03-23
-
-### Added
+- Support scikit-learn pipelines, cloning and grid searches through the
+  standard estimator interface.
 - **New distance_metric parameter** for distance distortion objective
   - `"correlation"`: Pearson correlation (scale-invariant, new default)
   - `"spearman"`: Rank correlation (order-preserving)

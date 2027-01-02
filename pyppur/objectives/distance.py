@@ -37,7 +37,7 @@ class DistanceObjective(BaseObjective):
         Args:
             alpha: Steepness parameter for the ridge function.
             weight_by_distance: Whether to weight distortion by inverse of
-                original distances.
+                original distances. Requires distance_metric="mse".
             use_nonlinearity: Whether to apply ridge function before computing
                 distances.
             distance_metric: How to measure distance preservation. Options:
@@ -54,6 +54,8 @@ class DistanceObjective(BaseObjective):
                 f"distance_metric must be 'mse', 'correlation', or 'spearman', "
                 f"got '{distance_metric}'"
             )
+        if weight_by_distance and distance_metric != "mse":
+            raise ValueError("weight_by_distance requires distance_metric='mse'")
         self.distance_metric = distance_metric
 
     def __call__(
@@ -101,6 +103,11 @@ class DistanceObjective(BaseObjective):
                 original = dist_X[np.triu_indices_from(dist_X, k=1)]
             else:
                 original = dist_X
+            if np.ptp(original) == 0:
+                raise ValueError(
+                    "Correlation is undefined for constant input distances. "
+                    "Use distance_metric='mse' instead."
+                )
             if np.std(projected) < 1e-10:
                 return 1.0
             if self.distance_metric == "correlation":

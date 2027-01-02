@@ -10,22 +10,21 @@ pyppur can be installed from PyPI using pip:
 
    pip install pyppur
 
-For development, you can install from source with development dependencies:
+For development, use uv to install the dependency groups from the lockfile.
 
 .. code-block:: bash
 
-   git clone https://github.com/gojiplus/pyppur.git
+   git clone https://github.com/finite-sample/pyppur.git
    cd pyppur
-   pip install -e .[dev]
+   uv sync --locked --all-groups
 
 Requirements
 ~~~~~~~~~~~~
 
-* Python 3.10+
-* NumPy (>=1.20.0)
-* SciPy (>=1.7.0)  
-* scikit-learn (>=1.0.0)
-* matplotlib (>=3.3.0)
+Use Python 3.14 or later. The installer selects compatible versions of
+NumPy, SciPy, scikit-learn and matplotlib. See the
+`package metadata <https://github.com/finite-sample/pyppur/blob/main/pyproject.toml>`_
+for the minimum versions.
 
 Quick Example
 -------------

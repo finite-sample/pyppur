@@ -1,14 +1,12 @@
 """Grid-based optimizer for projection pursuit."""
 
 import logging
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable  # noqa: TC003
+from typing import Any
 
 import numpy as np
 
 from pyppur.optimizers.base import BaseOptimizer, check_count
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 

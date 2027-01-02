@@ -291,3 +291,27 @@ def test_decoder_weights_property():
     decoder_weights = pp_untied.decoder_weights_
     assert decoder_weights is not None
     assert decoder_weights.shape == (2, 6)
+
+
+def test_fit_rejects_unknown_objective(simple_data):
+    estimator = ProjectionPursuit(objective="typo", max_iter=2, n_init=1)
+    with pytest.raises(ValueError, match="typo"):
+        estimator.fit(simple_data)
+
+
+def test_reconstruction_distortion_uses_fitted_embedding(simple_data):
+    estimator = ProjectionPursuit(
+        objective=Objective.RECONSTRUCTION,
+        use_nonlinearity_in_distance=False,
+        random_state=42,
+        max_iter=2,
+        n_init=1,
+    ).fit(simple_data)
+    embedding = estimator.transform(simple_data)
+    original = np.linalg.norm(simple_data[:, None] - simple_data, axis=2)
+    projected = np.linalg.norm(embedding[:, None] - embedding, axis=2)
+    expected = np.mean((original - projected) ** 2)
+    assert estimator.distance_distortion(simple_data) == pytest.approx(expected)
+    assert estimator.evaluate(simple_data)["distance_distortion"] == pytest.approx(
+        expected
+    )
